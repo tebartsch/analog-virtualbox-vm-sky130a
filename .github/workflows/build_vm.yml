@@ -43,6 +43,11 @@ jobs:
       - name: Configure packer
         run: 'packer init ./image.pkr.hcl'
 
+      - name: Validate packer templates
+        run: |
+          packer validate ./image.pkr.hcl
+          packer validate -var hypervisor=vmware ./image.pkr.hcl
+
       - name: 'Write vminfo.json'
         run: |
           cat > vminfo.json << EOF

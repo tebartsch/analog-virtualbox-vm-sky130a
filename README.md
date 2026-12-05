@@ -56,10 +56,11 @@ To build the VM locally, you need to have [Packer](https://www.packer.io/) and [
 
 ```bash
 packer init image.pkr.hcl
-packer build image.pkr.hcl
+# Build amd64 image for virtualbox
+packer build -var hypervisor=virtualbox image.pkr.hcl
+# build arm image for VMWare Fusion
+packer build -var hypervisor=vmware image.pkr.hcl
 ```
-
-Building the VM takes about 30 minutes, depending on your internet connection and hardware. The resulting OVA file will be in the `outputoutput-tinytapeout_analog_vm` directory.
 
 ## Customizing the VM
 

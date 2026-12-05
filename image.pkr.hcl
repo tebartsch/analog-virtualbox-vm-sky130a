@@ -4,11 +4,48 @@ packer {
       source  = "github.com/hashicorp/virtualbox"
       version = "~> 1"
     }
+    vmware = {
+      source  = "github.com/hashicorp/vmware"
+      version = "~> 2"
+    }
   }
 }
 
+variable "hypervisor" {
+  type        = string
+  default     = "virtualbox"
+  description = "virtualbox for x86 builds, vmware for arm"
+
+  validation {
+    condition     = contains(["virtualbox", "vmware"], var.hypervisor)
+    error_message = "The hypervisor value must be virtualbox or vmware."
+  }
+}
+
+locals {
+  arm_iso_url        = "https://cdimage.ubuntu.com/releases/22.04/release/ubuntu-22.04.5-live-server-arm64.iso"
+  arm_iso_checksum   = "eafec62cfe760c30cac43f446463e628fada468c2de2f14e0e2bc27295187505"
+  arm_http_directory = "./http-arm64"
+  arm_boot_wait      = "10s"
+  arm_boot_command = [
+    "<wait10><esc><wait>",
+    "c<wait>",
+    "linux /casper/vmlinuz <wait>",
+    "autoinstall quiet fsck.mode=skip <wait>",
+    "net.ifnames=0 biosdevname=0 systemd.unified_cgroup_hierarchy=0 <wait>",
+    "ds=\"nocloud-net;s=http://{{.HTTPIP}}:{{.HTTPPort}}/\" <wait>",
+    "---<enter><wait>",
+    "initrd /casper/initrd<enter><wait>",
+    "boot<enter>"
+  ]
+  build_source = (
+    var.hypervisor == "vmware" ? "source.vmware-iso.tinytapeout_analog_vm_fusion" :
+    "source.virtualbox-iso.tinytapeout_analog_vm"
+  )
+}
+
 source "virtualbox-iso" "tinytapeout_analog_vm" {
-  format = "ova"
+  format  = "ova"
   vm_name = "tinytapeout_analog_vm"
   boot_command = [
     "<wait5>c<wait>",
@@ -49,8 +86,43 @@ source "virtualbox-iso" "tinytapeout_analog_vm" {
   vrdp_port_min     = 5900
 }
 
+# arm64 image for VMware Fusion. open-vm-tools comes from the autoinstall
+# package list.
+source "vmware-iso" "tinytapeout_analog_vm_fusion" {
+  vm_name              = "tinytapeout_analog_vm_arm64_fusion"
+  guest_os_type        = "arm-ubuntu-64"
+  version              = 21
+  firmware             = "efi"
+  disk_adapter_type    = "nvme"
+  cdrom_adapter_type   = "sata"
+  network              = "nat"
+  network_adapter_type = "e1000e"
+  usb                  = true
+  boot_command         = local.arm_boot_command
+  boot_wait            = local.arm_boot_wait
+  cpus                 = 4
+  disk_size            = 32768
+  headless             = true
+  http_directory       = local.arm_http_directory
+  iso_checksum         = local.arm_iso_checksum
+  iso_url              = local.arm_iso_url
+  memory               = 8192
+  shutdown_command     = "sudo shutdown -h now"
+  ssh_password         = "magic"
+  ssh_port             = 22
+  ssh_timeout          = "120m"
+  ssh_username         = "ttuser"
+  vmx_data = {
+    "architecture"            = "arm64"
+    "uefi.secureBoot.enabled" = "FALSE"
+    "usb_xhci.present"        = "TRUE"
+    "sata0:0.present"         = "FALSE"
+    "sata0:0.startConnected"  = "FALSE"
+  }
+}
+
 build {
-  sources = ["source.virtualbox-iso.tinytapeout_analog_vm"]
+  sources = [local.build_source]
 
   provisioner "shell" {
     inline = [
@@ -86,6 +158,7 @@ build {
     }
     scripts = [
       "scripts/install_virtualbox_tools.sh",
+      "scripts/install_open_vm_tools.sh",
       "scripts/install_pdk.sh",
       "scripts/install_openlane.sh",
       "scripts/install_verilator.sh",

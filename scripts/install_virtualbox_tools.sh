@@ -2,6 +2,10 @@
 
 set -e
 
+if [ "$(systemd-detect-virt 2>/dev/null || true)" = "vmware" ]; then
+  exit 0
+fi
+
 ISO_PATH="/home/ttuser/VBoxGuestAdditions.iso"
 MOUNT_PATH="/tmp/vbox_tools_iso"
 

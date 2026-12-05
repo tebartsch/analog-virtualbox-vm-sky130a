@@ -28,7 +28,17 @@ export OPENLANE_ROOT=~/openlane
 
 git clone --depth=1 --branch $OPENLANE_TAG https://github.com/The-OpenROAD-Project/OpenLane.git $OPENLANE_ROOT
 cd $OPENLANE_ROOT
-make pull-openlane
+if [ "$(dpkg --print-architecture)" = "amd64" ]; then
+  make pull-openlane
+else
+  # efabless/openlane publishes amd64 images. Run them on arm64 through qemu.
+  sudo apt-get install -y qemu-user-static binfmt-support
+  docker pull --platform linux/amd64 "efabless/openlane:${OPENLANE_TAG}"
+  echo 'export DOCKER_DEFAULT_PLATFORM=linux/amd64' | sudo tee /etc/profile.d/openlane-docker-platform.sh >/dev/null
+  if ! grep -q DOCKER_DEFAULT_PLATFORM /etc/bash.bashrc; then
+    echo 'export DOCKER_DEFAULT_PLATFORM=linux/amd64' | sudo tee -a /etc/bash.bashrc >/dev/null
+  fi
+fi
 
 # setup env vars
 echo 'export OPENLANE_ROOT=~/openlane' >> ~/.profile 
